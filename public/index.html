@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B0D14" />
   <title>Мониторинг Minecraft-сервера</title>
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <div class="bg-glow bg-glow-purple" aria-hidden="true"></div>
@@ -107,45 +107,6 @@
       </article>
     </section>
 
-    <!-- График онлайна и статистика -->
-    <section class="card chart-section" aria-label="Статистика онлайна">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title">Онлайн за последние <span id="chart-range-label">24 часа</span></h2>
-          <p class="section-subtitle">
-            Максимум: <strong id="peak-online">—</strong> •
-            Средний: <strong id="avg-online">—</strong> •
-            Записей: <strong id="samples-count">0</strong>
-          </p>
-        </div>
-        <div class="range-tabs" role="tablist" aria-label="Период графика">
-          <button type="button" class="tab-btn active" data-range="24h" role="tab" aria-selected="true">24ч</button>
-          <button type="button" class="tab-btn" data-range="7d" role="tab" aria-selected="false">7д</button>
-          <button type="button" class="tab-btn" data-range="30d" role="tab" aria-selected="false">30д</button>
-        </div>
-      </div>
-
-      <div id="chart-container" class="chart-container">
-        <div id="chart-empty" class="empty-state">
-          Пока недостаточно реальных данных для построения графика. История собирается автоматически.
-        </div>
-        <svg id="online-chart" class="online-chart hidden" viewBox="0 0 800 220" preserveAspectRatio="none" role="img" aria-label="График количества игроков онлайн"></svg>
-        <div id="chart-tooltip" class="chart-tooltip hidden" role="tooltip"></div>
-      </div>
-
-      <div class="uptime-strip-wrap">
-        <div class="uptime-strip-header">
-          <span>История доступности (последние проверки)</span>
-          <span class="uptime-legend">
-            <span class="legend-dot dot-online"></span>Online
-            <span class="legend-dot dot-offline"></span>Offline
-            <span class="legend-dot dot-unknown"></span>Unknown
-          </span>
-        </div>
-        <div id="uptime-strip" class="uptime-strip" aria-label="Лента истории доступности"></div>
-      </div>
-    </section>
-
     <!-- Список игроков -->
     <section class="card players-section" aria-label="Игроки на сервере">
       <div class="section-header">
@@ -176,7 +137,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite">IP-адрес скопирован!</div>
 
-  <script src="./config.js?v=4"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./config.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
