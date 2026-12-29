@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B0D14" />
   <title>Мониторинг Minecraft-сервера</title>
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <div class="bg-glow bg-glow-purple" aria-hidden="true"></div>
@@ -107,6 +107,25 @@
       </article>
     </section>
 
+    <!-- Статус работы и последнее отключение -->
+    <section class="status-timeline-grid" aria-label="Время работы и отключения">
+      <article class="card timeline-card">
+        <span class="kpi-label" id="session-duration-label">В онлайне</span>
+        <div class="kpi-value-row">
+          <span id="session-duration" class="kpi-value kpi-value-sm">—</span>
+        </div>
+        <span id="session-duration-hint" class="kpi-hint">Ожидание первой проверки...</span>
+      </article>
+
+      <article class="card timeline-card">
+        <span class="kpi-label">Последнее отключение</span>
+        <div class="kpi-value-row">
+          <span id="last-offline-at" class="kpi-value kpi-value-sm">—</span>
+        </div>
+        <span id="last-offline-hint" class="kpi-hint">Фиксируется по реальным проверкам</span>
+      </article>
+    </section>
+
     <!-- Список игроков -->
     <section class="card players-section" aria-label="Игроки на сервере">
       <div class="section-header">
@@ -137,7 +156,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite">IP-адрес скопирован!</div>
 
-  <script src="./config.js?v=5"></script>
-  <script src="./app.js?v=5"></script>
+  <script src="./config.js?v=6"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>
