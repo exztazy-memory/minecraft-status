@@ -43,6 +43,11 @@
     serverTps: document.getElementById("server-tps"),
     serverTpsUnit: document.getElementById("server-tps-unit"),
     tpsHint: document.getElementById("tps-hint"),
+    sessionDurationLabel: document.getElementById("session-duration-label"),
+    sessionDuration: document.getElementById("session-duration"),
+    sessionDurationHint: document.getElementById("session-duration-hint"),
+    lastOfflineAt: document.getElementById("last-offline-at"),
+    lastOfflineHint: document.getElementById("last-offline-hint"),
     playersSubtitle: document.getElementById("players-subtitle"),
     playersCountPill: document.getElementById("players-count-pill"),
     playersEmpty: document.getElementById("players-empty"),
@@ -60,7 +65,106 @@
   const javaPort = Number(cfg.javaPort) || 20010;
   const bedrockPort = Number(cfg.bedrockPort) || 20010;
   const isGitHubPages = /\.github\.io$/i.test(window.location.hostname);
-  const directHistory = [];
+  const TRACKER_KEY = `mc_status_tracker_${serverHost}_${javaPort}`;
+
+  function loadTracker() {
+    try {
+      const raw = window.localStorage.getItem(TRACKER_KEY);
+      if (!raw) return { lastStatus: null, onlineSince: null, offlineSince: null, lastOfflineAt: null, trackingStartedAt: Date.now() };
+      const parsed = JSON.parse(raw);
+      const validStatus = (s) => (s === "ONLINE" || s === "OFFLINE" || s === "UNKNOWN" ? s : null);
+      const validTs = (t) => (Number.isFinite(Number(t)) && Number(t) > 0 ? Number(t) : null);
+      return {
+        lastStatus: validStatus(parsed?.lastStatus),
+        onlineSince: validTs(parsed?.onlineSince),
+        offlineSince: validTs(parsed?.offlineSince),
+        lastOfflineAt: validTs(parsed?.lastOfflineAt),
+        trackingStartedAt: validTs(parsed?.trackingStartedAt) || Date.now(),
+      };
+    } catch {
+      return { lastStatus: null, onlineSince: null, offlineSince: null, lastOfflineAt: null, trackingStartedAt: Date.now() };
+    }
+  }
+
+  function saveTracker(t) {
+    try {
+      window.localStorage.setItem(TRACKER_KEY, JSON.stringify(t));
+    } catch {
+      // Ignore storage quota/privacy mode errors
+    }
+  }
+
+  const tracker = loadTracker();
+
+  function formatDuration(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    if (days > 0) return `${days}д ${hours}ч ${mins}м`;
+    if (hours > 0) return `${hours}ч ${mins}м`;
+    if (mins > 0) return `${mins}м ${secs}с`;
+    return `${secs}с`;
+  }
+
+  function updateTrackerUI(now = Date.now()) {
+    if (!els.sessionDuration || !els.lastOfflineAt) return;
+
+    if (tracker.lastStatus === "ONLINE" && tracker.onlineSince) {
+      els.sessionDurationLabel.textContent = "Сервер онлайн";
+      els.sessionDuration.textContent = formatDuration(now - tracker.onlineSince);
+      els.sessionDuration.style.color = "var(--online)";
+      els.sessionDurationHint.textContent = `С ${formatDateTime(tracker.onlineSince)}`;
+    } else if (tracker.lastStatus === "OFFLINE" && tracker.offlineSince) {
+      els.sessionDurationLabel.textContent = "Сервер офлайн";
+      els.sessionDuration.textContent = formatDuration(now - tracker.offlineSince);
+      els.sessionDuration.style.color = "var(--offline)";
+      els.sessionDurationHint.textContent = `Наблюдаем с ${formatDateTime(tracker.offlineSince)}`;
+    } else {
+      els.sessionDurationLabel.textContent = "Время работы";
+      els.sessionDuration.textContent = "—";
+      els.sessionDuration.style.color = "";
+      els.sessionDurationHint.textContent = "Ожидание данных о статусе";
+    }
+
+    if (tracker.lastOfflineAt) {
+      els.lastOfflineAt.textContent = formatDateTime(tracker.lastOfflineAt);
+      els.lastOfflineHint.textContent =
+        tracker.lastStatus === "OFFLINE"
+          ? "Сервер сейчас отключён"
+          : "Последний зафиксированный переход в OFFLINE";
+    } else {
+      els.lastOfflineAt.textContent = "—";
+      els.lastOfflineHint.textContent = "Отключений пока не зафиксировано (отслеживается в браузере)";
+    }
+  }
+
+  function recordStatusTransition(status, checkedAt) {
+    const ts = Number.isFinite(Number(checkedAt)) ? Number(checkedAt) : Date.now();
+    if (status === "ONLINE") {
+      if (tracker.lastStatus !== "ONLINE" || !tracker.onlineSince) {
+        tracker.onlineSince = ts;
+      }
+      tracker.offlineSince = null;
+      tracker.lastStatus = "ONLINE";
+    } else if (status === "OFFLINE") {
+      if (tracker.lastStatus === "ONLINE") {
+        // Real transition from ONLINE -> OFFLINE
+        tracker.lastOfflineAt = ts;
+        tracker.offlineSince = ts;
+      } else if (!tracker.offlineSince) {
+        tracker.offlineSince = ts;
+        if (!tracker.lastOfflineAt) {
+          tracker.lastOfflineAt = ts;
+        }
+      }
+      tracker.onlineSince = null;
+      tracker.lastStatus = "OFFLINE";
+    }
+    saveTracker(tracker);
+    updateTrackerUI(Date.now());
+  }
 
   // Initialize static config safely
   if (cfg.serverName) {
@@ -198,6 +302,9 @@
           ? "MCStatus API не передаёт TPS"
           : "Сервер сейчас офлайн";
     }
+
+    // Record real status transition & update uptime/offline cards
+    recordStatusTransition(data.overallStatus, data.checkedAt);
 
     // Players list
     renderPlayers(data);
@@ -669,6 +776,7 @@
   // Countdown loop (single timer, no parallel runaway loops)
   setInterval(() => {
     if (document.hidden) return;
+    updateTrackerUI(Date.now());
     secondsLeft -= 1;
     if (secondsLeft <= 0) {
       secondsLeft = REFRESH_SEC;
