@@ -82,6 +82,11 @@ async function sendTelegram(text) {
       chat_id: TELEGRAM_CHAT_ID,
       text,
       disable_web_page_preview: true,
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: "🌐 Открыть сайт", url: SITE_URL }],
+        ],
+      },
     }),
   });
   if (!res.ok) {
@@ -164,7 +169,6 @@ async function main() {
     `Адрес: ${HOST}:${JAVA_PORT}`,
     currentStatus === "ONLINE" ? `Игроки: ${playersOnline} / ${playersMax}` : "Сервер отключился",
     `Время (МСК): ${timeStr}`,
-    SITE_URL,
   ];
   const message = lines.join("\n");
 
