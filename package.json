@@ -1,0 +1,18 @@
+{
+  "name": "minecraft-status-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Secure public Minecraft Java & Bedrock server status monitoring dashboard",
+  "scripts": {
+    "start": "node local-server/server.mjs",
+    "test": "node --test tests/security-and-logic.test.mjs",
+    "worker:dev": "npx wrangler dev",
+    "worker:deploy": "npx wrangler deploy",
+    "db:init:local": "npx wrangler d1 execute minecraft-status-db --local --file=./schema.sql",
+    "db:init:remote": "npx wrangler d1 execute minecraft-status-db --remote --file=./schema.sql"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
