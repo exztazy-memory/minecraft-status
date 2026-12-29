@@ -27,6 +27,8 @@
     serverAddress: document.getElementById("server-address"),
     copyBtn: document.getElementById("copy-ip-btn"),
     copyBtnText: document.getElementById("copy-btn-text"),
+    notifyBtn: document.getElementById("notify-btn"),
+    notifyBtnText: document.getElementById("notify-btn-text"),
     refreshBtn: document.getElementById("refresh-btn"),
     lastChecked: document.getElementById("last-checked"),
     countdown: document.getElementById("countdown"),
@@ -71,6 +73,56 @@
   );
   const isGitHubPages = /\.github\.io$/i.test(window.location.hostname);
   const TRACKER_KEY = `mc_status_tracker_${serverHost}_${javaPort}`;
+  const NOTIFY_KEY = `mc_status_notify_${serverHost}_${javaPort}`;
+
+  function isNotifySupported() {
+    return typeof window !== "undefined" && "Notification" in window;
+  }
+
+  function loadNotifyEnabled() {
+    try {
+      return window.localStorage.getItem(NOTIFY_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function saveNotifyEnabled(enabled) {
+    try {
+      window.localStorage.setItem(NOTIFY_KEY, enabled ? "1" : "0");
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  let notifyEnabled = loadNotifyEnabled();
+
+  function updateNotifyButton() {
+    if (!els.notifyBtn || !els.notifyBtnText) return;
+    if (!isNotifySupported()) {
+      els.notifyBtn.classList.add("hidden");
+      return;
+    }
+    const active = notifyEnabled && Notification.permission === "granted";
+    els.notifyBtn.classList.toggle("btn-notify-active", active);
+    els.notifyBtnText.textContent = active ? "Уведомления: вкл" : "Уведомления";
+  }
+
+  function sendBrowserNotification(title, body) {
+    if (!notifyEnabled || !isNotifySupported() || Notification.permission !== "granted") return;
+    try {
+      new Notification(title, {
+        body,
+        icon: "./logo.svg",
+        tag: `mc-status-${serverHost}-${javaPort}`,
+        renotify: true,
+      });
+    } catch {
+      // Some mobile browsers require ServiceWorker for new Notification()
+    }
+  }
+
+  updateNotifyButton();
 
   function loadTracker() {
     try {
@@ -147,17 +199,29 @@
 
   function recordStatusTransition(status, checkedAt) {
     const ts = Number.isFinite(Number(checkedAt)) ? Number(checkedAt) : Date.now();
+    const prevStatus = tracker.lastStatus;
+
     if (status === "ONLINE") {
-      if (tracker.lastStatus !== "ONLINE" || !tracker.onlineSince) {
+      if (prevStatus === "OFFLINE") {
+        sendBrowserNotification(
+          `${cfg.serverName || "Minecraft сервер"} — ONLINE`,
+          `Сервер ${currentCopyAddress} снова работает!`
+        );
+      }
+      if (prevStatus !== "ONLINE" || !tracker.onlineSince) {
         tracker.onlineSince = ts;
       }
       tracker.offlineSince = null;
       tracker.lastStatus = "ONLINE";
     } else if (status === "OFFLINE") {
-      if (tracker.lastStatus === "ONLINE") {
+      if (prevStatus === "ONLINE") {
         // Real transition from ONLINE -> OFFLINE
         tracker.lastOfflineAt = ts;
         tracker.offlineSince = ts;
+        sendBrowserNotification(
+          `${cfg.serverName || "Minecraft сервер"} — OFFLINE`,
+          `Сервер ${currentCopyAddress} отключился (${formatDateTime(ts)}).`
+        );
       } else if (!tracker.offlineSince) {
         tracker.offlineSince = ts;
         if (!tracker.lastOfflineAt) {
@@ -778,6 +842,47 @@
       showToast("Не удалось скопировать. Выделите адрес вручную.");
     }
   });
+
+  // Browser notifications toggle
+  if (els.notifyBtn) {
+    els.notifyBtn.addEventListener("click", async () => {
+      if (!isNotifySupported()) {
+        showToast("Этот браузер не поддерживает уведомления.");
+        return;
+      }
+      if (notifyEnabled && Notification.permission === "granted") {
+        notifyEnabled = false;
+        saveNotifyEnabled(false);
+        updateNotifyButton();
+        showToast("Уведомления в браузере отключены.");
+        return;
+      }
+      if (Notification.permission === "denied") {
+        showToast("Уведомления заблокированы в настройках браузера.");
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          notifyEnabled = true;
+          saveNotifyEnabled(true);
+          updateNotifyButton();
+          showToast("Уведомления включены! Работают, пока открыта вкладка.");
+          sendBrowserNotification(
+            "Уведомления включены",
+            `Мы сообщим, когда ${cfg.serverName || currentCopyAddress} изменит статус.`
+          );
+        } else {
+          notifyEnabled = false;
+          saveNotifyEnabled(false);
+          updateNotifyButton();
+          showToast("Разрешение на уведомления не выдано.");
+        }
+      } catch {
+        showToast("Не удалось включить уведомления.");
+      }
+    });
+  }
 
   // Manual refresh (throttled to avoid spamming backend)
   els.refreshBtn.addEventListener("click", () => {
