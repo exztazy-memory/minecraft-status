@@ -64,6 +64,11 @@
   const serverHost = String(cfg.serverHost || "2.msk.game.apexnodes.xyz");
   const javaPort = Number(cfg.javaPort) || 20010;
   const bedrockPort = Number(cfg.bedrockPort) || 20010;
+  const moderatorSet = new Set(
+    (Array.isArray(cfg.moderators) ? cfg.moderators : ["fragmentov"])
+      .map((n) => String(n || "").trim().toLowerCase())
+      .filter(Boolean)
+  );
   const isGitHubPages = /\.github\.io$/i.test(window.location.hostname);
   const TRACKER_KEY = `mc_status_tracker_${serverHost}_${javaPort}`;
 
@@ -360,8 +365,9 @@
     grid.className = "players-grid";
 
     for (const player of uniquePlayers) {
+      const isModerator = moderatorSet.has(player.name.toLowerCase());
       const card = document.createElement("div");
-      card.className = "player-card";
+      card.className = isModerator ? "player-card is-moderator" : "player-card";
 
       const img = document.createElement("img");
       img.className = "player-avatar";
@@ -378,12 +384,23 @@
         img.src = FALLBACK_AVATAR;
       }, { once: true });
 
+      const info = document.createElement("div");
+      info.className = "player-info";
+
       const name = document.createElement("span");
       name.className = "player-name";
       name.textContent = player.name;
+      info.appendChild(name);
+
+      if (isModerator) {
+        const badge = document.createElement("span");
+        badge.className = "player-role-badge";
+        badge.textContent = "Модератор";
+        info.appendChild(badge);
+      }
 
       card.appendChild(img);
-      card.appendChild(name);
+      card.appendChild(info);
       grid.appendChild(card);
     }
 
