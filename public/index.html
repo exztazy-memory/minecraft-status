@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Публичный мониторинг Minecraft-сервера Java Edition и Bedrock Edition с реальной статистикой онлайна и доступности." />
+  <meta name="theme-color" content="#0B0D14" />
+  <title>Мониторинг Minecraft-сервера</title>
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-purple" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-cyan" aria-hidden="true"></div>
+
+  <div class="container">
+    <!-- Шапка -->
+    <header class="hero card">
+      <div class="hero-main">
+        <div class="logo-wrap">
+          <img src="./logo.svg" alt="Логотип сервера" class="logo" width="60" height="60" />
+        </div>
+        <div class="hero-info">
+          <div class="title-row">
+            <h1 id="server-name" class="server-name">ApexNodes Craft</h1>
+            <span id="overall-badge" class="status-badge status-checking" role="status" aria-live="polite">
+              <span class="status-dot"></span>
+              <span id="overall-badge-text">CHECKING</span>
+            </span>
+          </div>
+          <p id="server-tagline" class="server-tagline">Мониторинг статуса сервера в реальном времени</p>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <div class="address-box">
+          <span class="address-label">Адрес сервера</span>
+          <div class="address-row">
+            <code id="server-address" class="address-value">2.msk.game.apexnodes.xyz:20010</code>
+            <button id="copy-ip-btn" type="button" class="btn btn-primary" aria-label="Скопировать IP-адрес">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span id="copy-btn-text">Копировать</span>
+            </button>
+          </div>
+        </div>
+        <div class="meta-bar">
+          <span class="meta-item">Последняя проверка: <strong id="last-checked">—</strong></span>
+          <span class="meta-sep">•</span>
+          <span class="meta-item">Обновление через: <strong id="countdown">30с</strong></span>
+          <button id="refresh-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Обновить статус сейчас">
+            Обновить
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Предупреждение об устаревших данных / ошибке API -->
+    <div id="stale-banner" class="alert-banner hidden" role="alert">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M12 9v4"></path>
+        <path d="M12 17h.01"></path>
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"></path>
+      </svg>
+      <span id="stale-banner-text">Не удалось получить свежие данные. Показано последнее известное состояние (устаревшие данные).</span>
+    </div>
+
+    <!-- Ключевые метрики -->
+    <section class="kpi-grid" aria-label="Основные показатели">
+      <article class="card kpi-card">
+        <span class="kpi-label">Игроки онлайн</span>
+        <div class="kpi-value-row">
+          <span id="players-online" class="kpi-value">—</span>
+          <span id="players-max" class="kpi-sub">/ —</span>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div id="players-progress" class="progress-fill"></div>
+        </div>
+      </article>
+
+      <article class="card kpi-card">
+        <span class="kpi-label">Версия Minecraft</span>
+        <div class="kpi-value-row">
+          <span id="mc-version" class="kpi-value kpi-value-sm">—</span>
+        </div>
+        <span class="kpi-hint">По данным сервера</span>
+      </article>
+
+      <article class="card kpi-card">
+        <span class="kpi-label">Задержка ответа (Ping)</span>
+        <div class="kpi-value-row">
+          <span id="server-ping" class="kpi-value">—</span>
+          <span id="server-ping-unit" class="kpi-sub">мс</span>
+        </div>
+        <span id="ping-hint" class="kpi-hint">Время отклика сервера</span>
+      </article>
+
+      <article class="card kpi-card">
+        <span class="kpi-label">TPS сервера</span>
+        <div class="kpi-value-row">
+          <span id="server-tps" class="kpi-value kpi-value-sm">—</span>
+          <span id="server-tps-unit" class="kpi-sub">/ 20</span>
+        </div>
+        <span id="tps-hint" class="kpi-hint">Требуется источник TPS</span>
+      </article>
+    </section>
+
+    <!-- График онлайна и статистика -->
+    <section class="card chart-section" aria-label="Статистика онлайна">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Онлайн за последние <span id="chart-range-label">24 часа</span></h2>
+          <p class="section-subtitle">
+            Максимум: <strong id="peak-online">—</strong> •
+            Средний: <strong id="avg-online">—</strong> •
+            Записей: <strong id="samples-count">0</strong>
+          </p>
+        </div>
+        <div class="range-tabs" role="tablist" aria-label="Период графика">
+          <button type="button" class="tab-btn active" data-range="24h" role="tab" aria-selected="true">24ч</button>
+          <button type="button" class="tab-btn" data-range="7d" role="tab" aria-selected="false">7д</button>
+          <button type="button" class="tab-btn" data-range="30d" role="tab" aria-selected="false">30д</button>
+        </div>
+      </div>
+
+      <div id="chart-container" class="chart-container">
+        <div id="chart-empty" class="empty-state">
+          Пока недостаточно реальных данных для построения графика. История собирается автоматически.
+        </div>
+        <svg id="online-chart" class="online-chart hidden" viewBox="0 0 800 220" preserveAspectRatio="none" role="img" aria-label="График количества игроков онлайн"></svg>
+        <div id="chart-tooltip" class="chart-tooltip hidden" role="tooltip"></div>
+      </div>
+
+      <div class="uptime-strip-wrap">
+        <div class="uptime-strip-header">
+          <span>История доступности (последние проверки)</span>
+          <span class="uptime-legend">
+            <span class="legend-dot dot-online"></span>Online
+            <span class="legend-dot dot-offline"></span>Offline
+            <span class="legend-dot dot-unknown"></span>Unknown
+          </span>
+        </div>
+        <div id="uptime-strip" class="uptime-strip" aria-label="Лента истории доступности"></div>
+      </div>
+    </section>
+
+    <!-- Список игроков -->
+    <section class="card players-section" aria-label="Игроки на сервере">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Игроки онлайн</h2>
+          <p id="players-subtitle" class="section-subtitle">Ожидание данных от сервера...</p>
+        </div>
+        <span id="players-count-pill" class="count-pill">0</span>
+      </div>
+
+      <div id="players-content">
+        <div id="players-empty" class="empty-state">
+          Список игроков появится, когда сервер будет онлайн и API вернёт имена игроков.
+        </div>
+        <div id="players-groups" class="players-groups hidden"></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>
+        Данные получаются через публичный
+        <a href="https://mcstatus.io/docs" target="_blank" rel="noopener noreferrer">MCStatus API</a>
+        с серверным кэшированием (30 сек).
+      </p>
+      <p class="footer-note">Без RCON, без административных API и без хранения секретов на стороне клиента.</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">IP-адрес скопирован!</div>
+
+  <script src="./config.js?v=4"></script>
+  <script src="./app.js?v=4"></script>
+</body>
+</html>
