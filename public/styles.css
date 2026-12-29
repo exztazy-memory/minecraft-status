@@ -652,6 +652,39 @@ body {
   transform: translateY(-1px);
 }
 
+.player-card.is-moderator {
+  border: 1.5px solid var(--online);
+  background: rgba(34, 197, 94, 0.08);
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.18);
+}
+
+.player-card.is-moderator:hover {
+  border-color: #4ADE80;
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.3);
+}
+
+.player-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.player-role-badge {
+  display: inline-block;
+  width: fit-content;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--online);
+  background: var(--online-bg);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  border-radius: 6px;
+  padding: 1px 6px;
+  line-height: 1.3;
+}
+
 .player-avatar {
   width: 32px;
   height: 32px;
