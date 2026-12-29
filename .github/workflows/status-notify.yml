@@ -1,0 +1,60 @@
+name: Server Status Notifications (24/7)
+
+on:
+  schedule:
+    # Checks every 5 minutes (free GitHub Actions tier)
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      force_test:
+        description: "Отправить тестовое уведомление даже без смены статуса"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "status-notify"
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Restore previous server status
+        uses: actions/cache/restore@v4
+        with:
+          path: .notify-state
+          key: mc-status-state-${{ github.run_id }}
+          restore-keys: |
+            mc-status-state-
+
+      - name: Check server and notify on change
+        env:
+          SERVER_HOST: "2.msk.game.apexnodes.xyz"
+          JAVA_PORT: "20010"
+          BEDROCK_PORT: "20010"
+          SERVER_NAME: "ApexNodes Craft"
+          SITE_URL: "https://exztazy-memory.github.io/minecraft-status/"
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          FORCE_TEST: ${{ inputs.force_test || 'false' }}
+        run: node scripts/notify-status.mjs
+
+      - name: Save latest server status
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .notify-state
+          key: mc-status-state-${{ github.run_id }}
