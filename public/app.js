@@ -43,14 +43,6 @@
     serverTps: document.getElementById("server-tps"),
     serverTpsUnit: document.getElementById("server-tps-unit"),
     tpsHint: document.getElementById("tps-hint"),
-    chartRangeLabel: document.getElementById("chart-range-label"),
-    peakOnline: document.getElementById("peak-online"),
-    avgOnline: document.getElementById("avg-online"),
-    samplesCount: document.getElementById("samples-count"),
-    chartEmpty: document.getElementById("chart-empty"),
-    onlineChart: document.getElementById("online-chart"),
-    chartTooltip: document.getElementById("chart-tooltip"),
-    uptimeStrip: document.getElementById("uptime-strip"),
     playersSubtitle: document.getElementById("players-subtitle"),
     playersCountPill: document.getElementById("players-count-pill"),
     playersEmpty: document.getElementById("players-empty"),
@@ -605,29 +597,7 @@
       partialError: (java.status === "UNKNOWN") !== (bedrock.status === "UNKNOWN"),
     };
 
-    directHistory.push({
-      checkedAt,
-      status: overallStatus,
-      playersOnline: totalOnline,
-    });
-    if (directHistory.length > 48) directHistory.shift();
-
-    const valid = directHistory.filter((p) => p.status !== "UNKNOWN");
-    const onlinePts = valid.filter((p) => p.status === "ONLINE");
-    const peak = valid.length ? Math.max(...valid.map((p) => p.playersOnline)) : null;
-    const avg = onlinePts.length
-      ? Math.round((onlinePts.reduce((s, p) => s + p.playersOnline, 0) / onlinePts.length) * 10) / 10
-      : valid.length ? 0 : null;
-
     renderStatus(snapshot);
-    renderStats({
-      range: currentRange,
-      samples24h: directHistory.length,
-      peakOnline24h: peak,
-      avgOnline24h: avg,
-      chartPoints: directHistory,
-      uptimeHistory: directHistory,
-    });
   }
 
   async function refreshAll() {
@@ -640,12 +610,8 @@
         await refreshDirect();
         return;
       }
-      const [statusData, statsData] = await Promise.all([
-        safeFetchJson("/api/status"),
-        safeFetchJson(`/api/stats?range=${encodeURIComponent(currentRange)}`),
-      ]);
+      const statusData = await safeFetchJson("/api/status");
       renderStatus(statusData);
-      renderStats(statsData);
     } catch {
       if (!API_BASE) {
         await refreshDirect();
@@ -698,26 +664,6 @@
     }
     lastManualRefreshAt = now;
     refreshAll();
-  });
-
-  // Range tabs
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const nextRange = btn.dataset.range;
-      if (!nextRange || nextRange === currentRange) return;
-      currentRange = nextRange;
-      document.querySelectorAll(".tab-btn").forEach((b) => {
-        const active = b.dataset.range === currentRange;
-        b.classList.toggle("active", active);
-        b.setAttribute("aria-selected", active ? "true" : "false");
-      });
-      try {
-        const statsData = await safeFetchJson(`/api/stats?range=${encodeURIComponent(currentRange)}`);
-        renderStats(statsData);
-      } catch {
-        showToast("Не удалось загрузить статистику за выбранный период.");
-      }
-    });
   });
 
   // Countdown loop (single timer, no parallel runaway loops)
