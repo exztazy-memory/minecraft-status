@@ -39,18 +39,27 @@ async function checkEdition(edition, port) {
   try {
     const url = `https://api.mcstatus.io/v2/status/${edition}/${encodeURIComponent(HOST)}:${port}`;
     const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
-    if (!res.ok) return { status: "UNKNOWN", playersOnline: 0, playersMax: 0 };
+    if (!res.ok) return { status: "UNKNOWN", playersOnline: 0, playersMax: 0, playersList: [], version: null };
     const data = await res.json();
     if (!data || typeof data.online !== "boolean") {
-      return { status: "UNKNOWN", playersOnline: 0, playersMax: 0 };
+      return { status: "UNKNOWN", playersOnline: 0, playersMax: 0, playersList: [], version: null };
     }
+    const online = data.online === true;
+    const playersList = online && Array.isArray(data.players?.list)
+      ? data.players.list
+          .map((p) => String(p?.name_clean || p?.name_raw || p?.name || "").trim())
+          .filter(Boolean)
+          .slice(0, 20)
+      : [];
     return {
-      status: data.online ? "ONLINE" : "OFFLINE",
-      playersOnline: data.online ? Number(data.players?.online) || 0 : 0,
-      playersMax: data.online ? Number(data.players?.max) || 0 : 0,
+      status: online ? "ONLINE" : "OFFLINE",
+      playersOnline: online ? Number(data.players?.online) || 0 : 0,
+      playersMax: online ? Number(data.players?.max) || 0 : 0,
+      playersList,
+      version: online ? (data.version?.name_clean || data.version?.name_raw || null) : null,
     };
   } catch {
-    return { status: "UNKNOWN", playersOnline: 0, playersMax: 0 };
+    return { status: "UNKNOWN", playersOnline: 0, playersMax: 0, playersList: [], version: null };
   }
 }
 
@@ -58,8 +67,12 @@ function readPreviousState() {
   try {
     if (!fs.existsSync(STATE_FILE)) return null;
     const raw = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
-    if (raw && (raw.status === "ONLINE" || raw.status === "OFFLINE")) {
-      return raw;
+    if (raw && typeof raw === "object") {
+      return {
+        status: raw.status === "ONLINE" || raw.status === "OFFLINE" ? raw.status : null,
+        checkedAt: Number.isFinite(Number(raw.checkedAt)) ? Number(raw.checkedAt) : null,
+        lastUpdateId: Number.isFinite(Number(raw.lastUpdateId)) ? Number(raw.lastUpdateId) : 0,
+      };
     }
     return null;
   } catch {
@@ -114,6 +127,73 @@ async function sendDiscord(text) {
   }
 }
 
+async function checkTelegramStartCommand(lastUpdateId) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    return { requested: false, newLastUpdateId: lastUpdateId };
+  }
+  try {
+    const offset = lastUpdateId > 0 ? lastUpdateId + 1 : 0;
+    const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?offset=${offset}&timeout=0&limit=50`;
+    const res = await fetchWithTimeout(url, { method: "GET" }, 6000);
+    if (!res.ok) {
+      return { requested: false, newLastUpdateId: lastUpdateId };
+    }
+    const data = await res.json();
+    const updates = Array.isArray(data?.result) ? data.result : [];
+    let newLastUpdateId = lastUpdateId;
+    let requested = false;
+
+    for (const upd of updates) {
+      const uid = Number(upd?.update_id);
+      if (Number.isFinite(uid) && uid > newLastUpdateId) {
+        newLastUpdateId = uid;
+      }
+      const msg = upd?.message;
+      const chatId = String(msg?.chat?.id ?? "");
+      const text = String(msg?.text ?? "").trim();
+      // Strictly respond ONLY to /start from the authorized TELEGRAM_CHAT_ID
+      if (chatId === TELEGRAM_CHAT_ID && /^\/start(@\S+)?$/i.test(text)) {
+        requested = true;
+      }
+    }
+
+    return { requested, newLastUpdateId };
+  } catch {
+    return { requested: false, newLastUpdateId: lastUpdateId };
+  }
+}
+
+function buildStatusMessage({ currentStatus, playersOnline, playersMax, playersList, version }) {
+  const emoji = currentStatus === "ONLINE" ? "🟢" : "🔴";
+  const timeStr = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Moscow",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date());
+
+  const lines = [
+    `${emoji} ${SERVER_NAME}: ${currentStatus}`,
+    `Адрес: ${HOST}:${JAVA_PORT}`,
+  ];
+
+  if (currentStatus === "ONLINE") {
+    lines.push(`Игроки: ${playersOnline} / ${playersMax}`);
+    if (playersList.length > 0) {
+      lines.push(`Онлайн: ${playersList.join(", ")}`);
+    }
+    if (version) {
+      lines.push(`Версия: ${version}`);
+    }
+  } else {
+    lines.push("Сервер отключился");
+  }
+
+  lines.push(`Время (МСК): ${timeStr}`);
+  return lines.join("\n");
+}
+
 async function main() {
   const [java, bedrock] = await Promise.all([
     checkEdition("java", JAVA_PORT),
@@ -127,25 +207,38 @@ async function main() {
         ? "OFFLINE"
         : "UNKNOWN";
 
+  const prev = readPreviousState();
+  const prevStatus = prev?.status || null;
+  const startCheck = await checkTelegramStartCommand(prev?.lastUpdateId || 0);
+
   if (currentStatus === "UNKNOWN") {
     console.log("Status is UNKNOWN due to API error; skipping alert and preserving previous state.");
+    writeState({
+      status: prevStatus,
+      checkedAt: prev?.checkedAt || Date.now(),
+      lastUpdateId: startCheck.newLastUpdateId,
+    });
     return;
   }
 
   const playersOnline = java.playersOnline + bedrock.playersOnline;
   const playersMax = Math.max(java.playersMax, bedrock.playersMax);
-  const prev = readPreviousState();
-  const changed = !prev || prev.status !== currentStatus;
+  const playersList = [...new Set([...java.playersList, ...bedrock.playersList])];
+  const version = java.version || bedrock.version || null;
+  const changed = !prevStatus || prevStatus !== currentStatus;
 
-  console.log(`Previous: ${prev?.status || "NONE"} -> Current: ${currentStatus} (changed=${changed})`);
+  console.log(
+    `Previous: ${prevStatus || "NONE"} -> Current: ${currentStatus} (changed=${changed}, startCmd=${startCheck.requested})`
+  );
 
   writeState({
     status: currentStatus,
     checkedAt: Date.now(),
+    lastUpdateId: startCheck.newLastUpdateId,
   });
 
-  if (!changed && !FORCE_TEST) {
-    console.log("No status change; no notification sent.");
+  if (!changed && !FORCE_TEST && !startCheck.requested) {
+    console.log("No status change and no /start command; no notification sent.");
     return;
   }
 
@@ -155,24 +248,13 @@ async function main() {
     return;
   }
 
-  const emoji = currentStatus === "ONLINE" ? "🟢" : "🔴";
-  const timeStr = new Intl.DateTimeFormat("ru-RU", {
-    timeZone: "Europe/Moscow",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date());
+  const message = buildStatusMessage({ currentStatus, playersOnline, playersMax, playersList, version });
 
-  const lines = [
-    `${emoji} ${SERVER_NAME}: ${currentStatus}`,
-    `Адрес: ${HOST}:${JAVA_PORT}`,
-    currentStatus === "ONLINE" ? `Игроки: ${playersOnline} / ${playersMax}` : "Сервер отключился",
-    `Время (МСК): ${timeStr}`,
-  ];
-  const message = lines.join("\n");
-
-  await Promise.all([sendTelegram(message), sendDiscord(message)]);
+  if (changed || FORCE_TEST) {
+    await Promise.all([sendTelegram(message), sendDiscord(message)]);
+  } else if (startCheck.requested) {
+    await sendTelegram(message);
+  }
 }
 
 main().catch(() => {
