@@ -262,6 +262,12 @@ body {
   border-radius: 8px;
 }
 
+.btn-notify-active {
+  color: var(--online);
+  background: var(--online-bg);
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
 /* Status Badges */
 .status-badge {
   display: inline-flex;
