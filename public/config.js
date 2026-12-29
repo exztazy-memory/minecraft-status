@@ -16,4 +16,6 @@ window.APP_CONFIG = Object.freeze({
   // запрашивает реальный статус напрямую через публичный api.mcstatus.io.
   apiBase: "",
   refreshIntervalSec: 30,
+  // Список никнеймов модераторов (без учёта регистра)
+  moderators: ["fragmentov"],
 });
